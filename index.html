@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071522">
+<title>J.A.R.V.I.S.</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111d;color:#eaf7ff;font-family:Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:22px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{letter-spacing:5px;font-size:27px;margin:8px 0}
+small,.muted{color:#8aaec5}
+.status{color:#55dfaa;font-size:12px}
+.hero{text-align:center;padding:35px 0 25px}
+.orb{width:125px;height:125px;margin:auto;border:2px solid #39bdf5;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#175078,#081522);box-shadow:0 0 35px #168dcc55;font-size:45px;color:#8ce3ff}
+.listening .orb{animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 55px #168dcc}}
+.panel{background:#102438;border:1px solid #1c4965;border-radius:16px;padding:17px;margin:14px 0}
+.panel h2{font-size:17px;margin:0 0 13px}
+.response{min-height:58px;line-height:1.5}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+button{border:1px solid #2788b8;border-radius:11px;padding:13px 15px;background:#123d58;color:white;font-size:14px;font-weight:bold}
+button.primary{background:#087eb5;flex:1}
+button:active{opacity:.7}
+input,select{background:#071522;color:white;border:1px solid #31566d;border-radius:9px;padding:12px;font-size:15px;min-width:0}
+.add{display:flex;gap:8px}
+.add input{flex:1;width:60%}
+.task{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #234056}
+.task:last-child{border:0}
+.task span{flex:1;overflow-wrap:anywhere}
+.task.done span{text-decoration:line-through;color:#7892a4}
+.task button{padding:7px 10px}
+.tag{font-size:10px;color:#69d5ff;border:1px solid #27617d;padding:4px 7px;border-radius:20px}
+footer{text-align:center;color:#6d8ba0;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><small>PERSONAL AI ASSISTANT</small><h1>J.A.R.V.I.S.</h1></div>
+ <span class="status" id="status">● ONLINE</span>
+</header>
+
+<section class="hero" id="hero">
+ <div class="orb">J</div>
+ <h2 id="state">System bereit</h2>
+ <p class="muted">Dein persönlicher Assistent</p>
+</section>
+
+<section class="panel">
+ <h2>Sprachsteuerung</h2>
+ <div class="response" id="answer">Guten Tag. JARVIS ist bereit. Wie kann ich Ihnen helfen?</div>
+ <div class="controls">
+  <button class="primary" id="mic">🎙 Mit JARVIS sprechen</button>
+  <button id="stop">Stimme stoppen</button>
+ </div>
+ <p class="muted" style="font-size:12px">Tipp: Sage zum Beispiel „Zeige meine Aufgaben“.</p>
+</section>
+
+<section class="panel">
+ <h2>Neue Aufgabe hinzufügen</h2>
+ <div class="add">
+  <input id="taskInput" placeholder="Was muss erledigt werden?">
+  <select id="owner">
+   <option value="Ich">Meine</option>
+   <option value="JARVIS">JARVIS</option>
+  </select>
+  <button id="add">+</button>
+ </div>
+</section>
+
+<section class="panel">
+ <h2>Meine Aufgaben <span class="tag" id="mineCount">0</span></h2>
+ <div id="mine"></div>
+</section>
+
+<section class="panel">
+ <h2>JARVIS' Aufgaben <span class="tag" id="jarvisCount">0</span></h2>
+ <div id="jarvis"></div>
+</section>
+
+<footer>J.A.R.V.I.S. PERSONAL DASHBOARD · LOCAL VERSION</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let tasks=JSON.parse(localStorage.getItem("jarvisTasks")||"[]");
+
+function save(){
+ localStorage.setItem("jarvisTasks",JSON.stringify(tasks));
+ render();
+}
+function render(){
+ ["Ich","JARVIS"].forEach(owner=>{
+  const list=$(owner==="Ich"?"mine":"jarvis");
+  const items=tasks.filter(t=>t.owner===owner);
+  list.innerHTML="";
+  $(owner==="Ich"?"mineCount":"jarvisCount").textContent=items.filter(t=>!t.done).length;
+  if(!items.length){list.innerHTML='<p class="muted">Noch keine Aufgaben.</p>';return;}
+  items.forEach(t=>{
+   const row=document.createElement("div");
+   row.className="task"+(t.done?" done":"");
+   const check=document.createElement("input");
+   check.type="checkbox";check.checked=t.done;
+   check.onchange=()=>{t.done=check.checked;save();};
+   const title=document.createElement("span");
+   title.textContent=t.title;
+   const del=document.createElement("button");
+   del.textContent="×";del.setAttribute("aria-label","Aufgabe löschen");
+   del.onclick=()=>{tasks=tasks.filter(x=>x.id!==t.id);save();};
+   row.append(check,title,del);list.append(row);
+  });
+ });
+}
+function addTask(title,owner="Ich"){
+ title=title.trim();if(!title)return false;
+ tasks.push({id:Date.now()+Math.random(),title,owner,done:false});
+ save();return true;
+}
+$("add").onclick=()=>{
+ if(addTask($("taskInput").value,$("owner").value)){
+  $("taskInput").value="";
+  speak("Die Aufgabe wurde gespeichert.");
+ }
+};
+$("taskInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click();});
+
+function speak(text){
+ $("answer").textContent=text;
+ if(!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang="de-DE";u.rate=.88;u.pitch=.85;
+ const voices=speechSynthesis.getVoices();
+ u.voice=voices.find(v=>v.lang==="de-DE")||null;
+ u.onstart=()=>{$("state").textContent="JARVIS spricht";};
+ u.onend=()=>{$("state").textContent="System bereit";};
+ speechSynthesis.speak(u);
+}
+function listTasks(owner){
+ const open=tasks.filter(t=>t.owner===owner&&!t.done);
+ if(!open.length)return owner==="Ich"?"Du hast keine offenen Aufgaben.":"Ich habe momentan keine offenen Aufgaben.";
+ return (owner==="Ich"?"Deine offenen Aufgaben sind: ":"Meine offenen Aufgaben sind: ")+open.map((t,i)=>(i+1)+". "+t.title).join(". ");
+}
+function handle(text){
+ const s=text.toLowerCase().trim();
+ if(s.includes("meine aufgaben")||s.includes("deine aufgaben")||s.includes("zeige aufgaben")||s.includes("liste aufgaben")){
+  speak(s.includes("deine aufgaben")?listTasks("JARVIS"):listTasks("Ich"));return;
+ }
+ if(s.includes("alle aufgaben")){
+  speak(listTasks("Ich")+" "+listTasks("JARVIS"));return;
+ }
+ if(s.includes("was kannst du")||s.includes("hilfe")){
+  speak("Du kannst mich nach deinen Aufgaben fragen, meine Aufgaben abfragen oder neue Aufgaben hinzufügen.");return;
+ }
+ if(s.startsWith("füge ")||s.startsWith("erstelle ")||s.startsWith("neue aufgabe")){
+  let title=text.replace(/^(füge|erstelle)\s+(eine\s+)?(aufgabe\s+)?(hinzu\s*)?/i,"").replace(/^neue aufgabe\s*/i,"").replace(/\s+hinzu$/i,"").trim();
+  if(title){addTask(title,"Ich");speak("Ich habe deine Aufgabe gespeichert: "+title);return;}
+ }
+ if(s.includes("hallo")||s.includes("guten tag")||s.includes("guten morgen")){
+  speak("Guten Tag. Schön, dass du da bist. Wie kann ich dir helfen?");return;
+ }
+ if(s.includes("stopp")){speechSynthesis.cancel();$("state").textContent="System bereit";return;}
+ speak("Ich habe dich gehört. Diesen Befehl kann ich noch nicht ausführen.");
+}
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null;
+$("mic").onclick=()=>{
+ if(!SpeechRecognition){speak("Die Spracherkennung wird in diesem Browser leider nicht unterstützt. Du kannst Aufgaben weiterhin eintippen.");return;}
+ if(recognition){try{recognition.abort();}catch(e){}}
+ recognition=new SpeechRecognition();
+ recognition.lang="de-DE";recognition.continuous=false;recognition.interimResults=false;
+ recognition.onstart=()=>{$("state").textContent="Ich höre zu ...";$("hero").classList.add("listening");$("status").textContent="● HÖRT ZU";};
+ recognition.onresult=e=>handle(e.results[0][0].transcript);
+ recognition.onerror=e=>{$("answer").textContent="Mikrofon: "+e.error+". Prüfe die Berechtigung und versuche es erneut.";};
+ recognition.onend=()=>{$("hero").classList.remove("listening");$("state").textContent="System bereit";$("status").textContent="● ONLINE";};
+ try{recognition.start();}catch(e){$("answer").textContent="Mikrofon konnte nicht gestartet werden.";}
+};
+$("stop").onclick=()=>{if("speechSynthesis"in window)speechSynthesis.cancel();if(recognition)recognition.abort();$("state").textContent="System bereit";};
+if("speechSynthesis"in window)speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+render();
+</script>
+</body>
+</html>
